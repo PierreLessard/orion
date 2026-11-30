@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"regexp"
 	"strings"
 
 	"charm.land/bubbles/v2/textarea"
@@ -60,6 +61,12 @@ type Form struct {
 	note   string
 	focus  int // 0..len(inputs)-1 inputs, then options, then output
 	w, h   int
+
+	// Output cursor: with the output focused, ↑↓ pick a line, ←→ a cell in it (cells are split by
+	// two or more spaces, so side-by-side columns are separate), enter copies that cell.
+	lines   []string // f.result.Out split into lines, styled
+	selLine int
+	selCell int
 }
 
 func NewForm(s Spec) *Form {
@@ -116,6 +123,7 @@ func (f *Form) stops() int { return len(f.inputs) + len(f.opts) + 1 }
 
 func (f *Form) setFocus(i int) tea.Cmd {
 	f.focus = (i + f.stops()) % f.stops()
+	f.renderOut()
 	var cmd tea.Cmd
 	for k, in := range f.inputs {
 		if k == f.focus {
@@ -173,6 +181,30 @@ func (f *Form) Update(msg tea.Msg) tea.Cmd {
 			f.recompute()
 			return nil
 		}
+		if f.outFocused() && f.err == nil && len(f.lines) > 0 {
+			switch k.String() {
+			case "up", "k":
+				f.moveLine(-1)
+				return nil
+			case "down", "j":
+				f.moveLine(1)
+				return nil
+			case "left", "h":
+				f.selCell = max(0, f.selCell-1)
+				f.renderOut()
+				return nil
+			case "right", "l":
+				f.selCell = min(len(cells(f.plain(f.selLine)))-1, f.selCell+1)
+				f.renderOut()
+				return nil
+			case "enter":
+				if c := f.selected(); c != "" {
+					f.note = "copied " + ansi.Truncate(c, 40, "…")
+					return tea.SetClipboard(c)
+				}
+				return nil
+			}
+		}
 		if f.outFocused() {
 			var cmd tea.Cmd
 			f.out, cmd = f.out.Update(msg)
@@ -220,17 +252,71 @@ func (f *Form) copyText() string {
 	return f.result.Out
 }
 
+var cellSep = regexp.MustCompile(`\S+(?: \S+)*`)
+
+// cells returns the [start, end) byte ranges of the cells in a plain line.
+func cells(line string) [][]int { return cellSep.FindAllStringIndex(line, -1) }
+
+func (f *Form) plain(i int) string { return ansi.Strip(f.lines[i]) }
+
+// moveLine moves the cursor to the next line in direction d that has something to copy.
+func (f *Form) moveLine(d int) {
+	for i := f.selLine + d; i >= 0 && i < len(f.lines); i += d {
+		if n := len(cells(f.plain(i))); n > 0 {
+			f.selLine, f.selCell = i, min(f.selCell, n-1)
+			break
+		}
+	}
+	f.renderOut()
+}
+
+func (f *Form) selected() string {
+	if f.selLine >= len(f.lines) {
+		return ""
+	}
+	line := f.plain(f.selLine)
+	cs := cells(line)
+	if f.selCell >= len(cs) {
+		return ""
+	}
+	return line[cs[f.selCell][0]:cs[f.selCell][1]]
+}
+
+// renderOut shows the output, with the selected cell highlighted while the output has focus.
+func (f *Form) renderOut() {
+	if f.err != nil {
+		f.out.SetContent(errStyle.Render(f.err.Error()))
+		return
+	}
+	if !f.outFocused() || f.selLine >= len(f.lines) {
+		f.out.SetContent(f.result.Out)
+		return
+	}
+	lines := append([]string(nil), f.lines...)
+	line := f.plain(f.selLine)
+	if cs := cells(line); f.selCell < len(cs) {
+		a, b := cs[f.selCell][0], cs[f.selCell][1]
+		lines[f.selLine] = textStyle.Render(line[:a]) + pickStyle.Render(line[a:b]) + textStyle.Render(line[b:])
+	}
+	f.out.SetContentLines(lines)
+	f.out.EnsureVisible(f.selLine, 0, 0)
+}
+
 func (f *Form) recompute() {
 	vals := make([]string, len(f.inputs))
 	for i, in := range f.inputs {
 		vals[i] = in.value()
 	}
 	f.result, f.err = f.spec.Run(vals, f.opts)
-	if f.err != nil {
-		f.out.SetContent(errStyle.Render(f.err.Error()))
-	} else {
-		f.out.SetContent(f.result.Out)
+	f.lines = strings.Split(f.result.Out, "\n")
+	// Start on the first unstyled line with a cell (skips styled headings), else the first with one.
+	f.selLine, f.selCell = len(f.lines), 0
+	for i := len(f.lines) - 1; i >= 0; i-- {
+		if len(cells(f.plain(i))) > 0 && (f.lines[i] == f.plain(i) || f.selLine == len(f.lines)) {
+			f.selLine = i
+		}
 	}
+	f.renderOut()
 }
 
 func (f *Form) SetSize(w, h int) {
@@ -304,6 +390,8 @@ func (f *Form) View() string {
 
 	if f.note != "" {
 		b.WriteString(gradient("✓ "+f.note, true))
+	} else if f.outFocused() && f.err == nil {
+		b.WriteString(keys("↑↓←→", "pick", "enter", "copy it", "^y", "copy all", "tab", "next", "esc", "back"))
 	} else if len(f.opts) > 0 {
 		b.WriteString(keys("tab", "next", "←→", "option", "^y", "copy", "esc", "back"))
 	} else {

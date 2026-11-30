@@ -105,3 +105,37 @@ func TestPinnedOrder(t *testing.T) {
 		t.Fatalf("lost tools: %d", len(ts))
 	}
 }
+
+func TestOutputPick(t *testing.T) {
+	a := New()
+	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+	typeText(a, "sin")
+	press(a, tea.KeyEnter)
+	press(a, tea.KeyTab) // Format
+	press(a, tea.KeyTab) // Output
+	s := screen(a)
+	dump(t, "sin output focused", s)
+	if !strings.Contains(s, "enter copy it") {
+		t.Fatalf("output keys not shown:\n%s", s)
+	}
+	f := a.active.(*Form)
+	if f.selLine != 1 || f.selCell != 0 || f.selected()[0] == '9' {
+		t.Fatalf("cursor should start on the first regular SIN, got line %d cell %d %q", f.selLine, f.selCell, f.selected())
+	}
+	press(a, tea.KeyDown)
+	press(a, tea.KeyRight)
+	want := f.selected()
+	if f.selLine != 2 || want[0] != '9' || len(want) != 11 {
+		t.Fatalf("after down, right: line %d %q", f.selLine, want)
+	}
+	press(a, tea.KeyEnter)
+	if s := screen(a); !strings.Contains(s, "copied "+want) {
+		t.Fatalf("enter should copy %q:\n%s", want, s)
+	}
+	press(a, tea.KeyUp)
+	press(a, tea.KeyUp) // onto the heading: still a cell, but never past it
+	press(a, tea.KeyUp)
+	if f.selLine != 0 {
+		t.Fatalf("up should stop at the first line, got %d", f.selLine)
+	}
+}

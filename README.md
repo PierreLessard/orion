@@ -19,7 +19,9 @@ chmod · Color
 
 ## Keys
 
-`↑↓` move · `enter` open · `tab` next field · `←→` change option · `ctrl+y` copy · `esc` back
+`↑↓` move · `enter` open · `tab` next field · `←→` change option · `ctrl+y` copy all · `esc` back
+
+In the output box (tab to it): `↑↓←→` pick an entry, `enter` copies just that entry.
 
 ## License
 

@@ -32,6 +32,7 @@ var (
 	errStyle   = lipgloss.NewStyle().Foreground(red)
 	keyStyle   = lipgloss.NewStyle().Foreground(accent).Bold(true)
 	chipOn     = lipgloss.NewStyle().Foreground(ink).Background(hot).Bold(true).Padding(0, 1)
+	pickStyle  = lipgloss.NewStyle().Foreground(ink).Background(hot).Bold(true)
 	chipLabel  = lipgloss.NewStyle().Foreground(dim)
 	chipValue  = lipgloss.NewStyle().Foreground(accent)
 )
