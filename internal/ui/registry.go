@@ -50,11 +50,11 @@ func registry() []Tool {
 			},
 		},
 		{
-			Title: "Canadian SIN", Icon: "№", Desc: "generate Luhn-valid test SINs, incl. temporary (9xx)",
+			Title: "Canadian SIN", Icon: "№", Desc: "generate Luhn-valid test SINs, regular and temporary (9xx)",
 			Fields:  []Field{{Label: "Count", Value: "5"}},
-			Options: []Option{{"Type", []string{"regular", "temporary (9)"}}, {"Format", []string{"123 456 789", "123-456-789", "123456789"}}},
+			Options: []Option{{"Format", []string{"123 456 789", "123-456-789", "123456789"}}},
 			Run: func(in []string, o []int) (tools.Result, error) {
-				return tools.SINs(in[0], o[0] == 1, o[1], seed)
+				return tools.SINs(in[0], o[0], seed)
 			},
 		},
 		{

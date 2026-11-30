@@ -367,12 +367,21 @@ func TestSIN(t *testing.T) {
 		t.Fatal("known SIN check failed")
 	}
 	for seed := uint64(0); seed < 200; seed++ {
-		for _, temp := range []bool{false, true} {
-			r, err := SINs("3", temp, 2, seed)
-			if err != nil {
-				t.Fatal(err)
+		r, err := SINs("3", 2, seed)
+		if err != nil {
+			t.Fatal(err)
+		}
+		lists := strings.Split(r.Copy, "\n\n")
+		if len(lists) != 2 {
+			t.Fatalf("want two lists, got %q", r.Copy)
+		}
+		for i, list := range lists {
+			lines := strings.Split(list, "\n")
+			if len(lines) != 4 || lines[0] != []string{"Regular", "Temporary"}[i] {
+				t.Fatalf("list %d: %q", i, list)
 			}
-			for _, s := range strings.Split(r.Out, "\n") {
+			temp := i == 1
+			for _, s := range lines[1:] {
 				if !ValidSIN(s) {
 					t.Fatalf("invalid SIN %s", s)
 				}
@@ -382,8 +391,8 @@ func TestSIN(t *testing.T) {
 			}
 		}
 	}
-	r, _ := SINs("1", false, 0, 1)
-	if len(r.Out) != 11 || r.Out[3] != ' ' {
-		t.Fatalf("spaced format %q", r.Out)
+	r, _ := SINs("1", 0, 1)
+	if s := strings.Split(r.Copy, "\n")[1]; len(s) != 11 || s[3] != ' ' {
+		t.Fatalf("spaced format %q", s)
 	}
 }

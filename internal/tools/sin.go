@@ -32,8 +32,10 @@ func ValidSIN(s string) bool {
 	return len(d) == 9 && len(strings.Join(strings.Fields(strings.ReplaceAll(s, "-", "")), "")) == 9 && Luhn(d)
 }
 
-// SINs generates count test SINs. format: 0 "123 456 782", 1 "123-456-782", 2 "123456782".
-func SINs(countStr string, temporary bool, format int, seed uint64) (Result, error) {
+// SINs generates count regular and count temporary test SINs, shown side by side.
+// format: 0 "123 456 782", 1 "123-456-782", 2 "123456782". ctrl+y copies the two lists one
+// after the other.
+func SINs(countStr string, format int, seed uint64) (Result, error) {
 	count := 5
 	if s := strings.TrimSpace(countStr); s != "" {
 		n, err := strconv.Atoi(s)
@@ -43,20 +45,32 @@ func SINs(countStr string, temporary bool, format int, seed uint64) (Result, err
 		count = min(n, 10000)
 	}
 	r := rand.New(rand.NewPCG(seed, seed^0x51e5))
-	out := make([]string, count)
-	for i := range out {
-		s := NewSIN(r, temporary)
-		switch format {
-		case 0:
-			s = s[:3] + " " + s[3:6] + " " + s[6:]
-		case 1:
-			s = s[:3] + "-" + s[3:6] + "-" + s[6:]
+	list := func(temporary bool) []string {
+		out := make([]string, count)
+		for i := range out {
+			s := NewSIN(r, temporary)
+			switch format {
+			case 0:
+				s = s[:3] + " " + s[3:6] + " " + s[6:]
+			case 1:
+				s = s[:3] + "-" + s[3:6] + "-" + s[6:]
+			}
+			out[i] = s
 		}
-		out[i] = s
+		return out
 	}
-	info := "regular (starts 1–7) · test data only · ctrl+r for new"
-	if temporary {
-		info = "temporary (starts with 9) · test data only · ctrl+r for new"
+	regular, temporary := list(false), list(true)
+
+	const col = 16 // widest SIN is 11 characters
+	var out strings.Builder
+	out.WriteString(sectionStyle.Render(fmt.Sprintf("%-*s", col, "Regular")) + sectionStyle.Render("Temporary") + "\n")
+	for i := range regular {
+		fmt.Fprintf(&out, "%-*s%s\n", col, regular[i], temporary[i])
 	}
-	return Result{Out: strings.Join(out, "\n"), Info: info}, nil
+	copyText := "Regular\n" + strings.Join(regular, "\n") + "\n\nTemporary\n" + strings.Join(temporary, "\n")
+	return Result{
+		Out:  strings.TrimSuffix(out.String(), "\n"),
+		Info: "regular starts 1–7 · temporary starts 9 · test data only · ctrl+r for new",
+		Copy: copyText,
+	}, nil
 }
