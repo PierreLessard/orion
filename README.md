@@ -1,6 +1,6 @@
 # orion
 
-List of dev offline tools that I personally use and maintain in one place (managed and written through agent orchestration).
+List of dev offline tools that I personally use and maintain in one place
 
 <img width="1077" height="667" alt="image" src="https://github.com/user-attachments/assets/7373603b-2b61-4b1b-9085-97793a0d454d" />
 
