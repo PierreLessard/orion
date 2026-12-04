@@ -17,6 +17,8 @@ func typeText(a *App, s string) {
 
 func press(a *App, code rune) { a.Update(tea.KeyPressMsg{Code: code}) }
 
+func backTab(a *App) { a.Update(tea.KeyPressMsg{Code: tea.KeyTab, Mod: tea.ModShift}) }
+
 func screen(a *App) string { return ansi.Strip(a.View().Content) }
 
 func dump(t *testing.T, name, s string) {
@@ -47,9 +49,10 @@ func TestFlow(t *testing.T) {
 	if !strings.Contains(s, `"c": "x"`) || !strings.Contains(s, "object · 2 keys") {
 		t.Fatalf("json output:\n%s", s)
 	}
-	press(a, tea.KeyTab)
-	press(a, tea.KeyTab)
-	press(a, tea.KeyRight) // output → minify
+	backTab(a) // up from the first input to the last option, Indent
+	backTab(a)
+	backTab(a)             // Output option
+	press(a, tea.KeyRight) // → minify
 	s = screen(a)
 	dump(t, "json minify", s)
 	if !strings.Contains(s, `{"b":1,"a":[1,2,{"c":"x"}]}`) || !strings.Contains(s, "Output ‹ minify ›") {
@@ -111,8 +114,7 @@ func TestOutputPick(t *testing.T) {
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	typeText(a, "sin")
 	press(a, tea.KeyEnter)
-	press(a, tea.KeyTab) // Format
-	press(a, tea.KeyTab) // Output
+	press(a, tea.KeyTab) // Count → Output
 	s := screen(a)
 	dump(t, "sin output focused", s)
 	if !strings.Contains(s, "enter copy it") {
@@ -137,5 +139,40 @@ func TestOutputPick(t *testing.T) {
 	press(a, tea.KeyUp)
 	if f.selLine != 0 {
 		t.Fatalf("up should stop at the first line, got %d", f.selLine)
+	}
+}
+
+// Tab walks the screen top to bottom: the option chips, then the inputs, then the output, and wraps.
+func TestTabOrder(t *testing.T) {
+	a := New()
+	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+	typeText(a, "json viewer")
+	press(a, tea.KeyEnter)
+	f := a.active.(*Form)
+	at := func() string {
+		if o := f.optFocus(); o >= 0 {
+			return f.spec.Options[o].Label
+		}
+		if k := f.inputFocus(); k >= 0 {
+			return f.spec.Fields[k].Label
+		}
+		return "out"
+	}
+	var got []string
+	for range 7 {
+		got = append(got, at())
+		press(a, tea.KeyTab)
+	}
+	want := "JSON Query out Output Sort keys Indent JSON"
+	if strings.Join(got, " ") != want {
+		t.Fatalf("tab order: %v, want %s", got, want)
+	}
+	backTab(a)
+	if at() != "JSON" {
+		t.Fatalf("shift+tab should go back to JSON, at %s", at())
+	}
+	backTab(a)
+	if at() != "Indent" {
+		t.Fatalf("shift+tab from the first input should reach the last option, at %s", at())
 	}
 }

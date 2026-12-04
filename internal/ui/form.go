@@ -59,7 +59,7 @@ type Form struct {
 	result tools.Result
 	err    error
 	note   string
-	focus  int // 0..len(inputs)-1 inputs, then options, then output
+	focus  int // screen order, top to bottom: options, then inputs, then output
 	w, h   int
 
 	// Output cursor: with the output focused, ↑↓ pick a line, ←→ a cell in it (cells are split by
@@ -109,6 +109,9 @@ func NewForm(s Spec) *Form {
 	}
 	f.out = viewport.New()
 	f.out.SoftWrap = true
+	if len(f.inputs) > 0 {
+		f.focus = len(f.opts) // open on the first input, ready to type or paste
+	}
 	f.recompute()
 	return f
 }
@@ -126,7 +129,7 @@ func (f *Form) setFocus(i int) tea.Cmd {
 	f.renderOut()
 	var cmd tea.Cmd
 	for k, in := range f.inputs {
-		if k == f.focus {
+		if k == f.inputFocus() {
 			if in.area != nil {
 				cmd = in.area.Focus()
 			} else {
@@ -142,8 +145,15 @@ func (f *Form) setFocus(i int) tea.Cmd {
 }
 
 func (f *Form) optFocus() int {
-	k := f.focus - len(f.inputs)
-	if k >= 0 && k < len(f.opts) {
+	if f.focus < len(f.opts) {
+		return f.focus
+	}
+	return -1
+}
+
+func (f *Form) inputFocus() int {
+	k := f.focus - len(f.opts)
+	if k >= 0 && k < len(f.inputs) {
 		return k
 	}
 	return -1
@@ -221,10 +231,10 @@ func (f *Form) Update(msg tea.Msg) tea.Cmd {
 			return tea.Batch(cmds...)
 		}
 	}
-	if f.focus < len(f.inputs) {
-		before := f.inputs[f.focus].value()
-		cmd := f.inputs[f.focus].update(msg)
-		if f.inputs[f.focus].value() != before {
+	if k := f.inputFocus(); k >= 0 {
+		before := f.inputs[k].value()
+		cmd := f.inputs[k].update(msg)
+		if f.inputs[k].value() != before {
 			f.recompute()
 		}
 		return cmd
@@ -379,7 +389,7 @@ func (f *Form) View() string {
 		} else {
 			body = in.line.View()
 		}
-		b.WriteString(box(in.field.Label, "", body, f.w, i == f.focus) + "\n")
+		b.WriteString(box(in.field.Label, "", body, f.w, i == f.inputFocus()) + "\n")
 	}
 
 	info := ""
