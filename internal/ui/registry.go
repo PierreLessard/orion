@@ -89,6 +89,14 @@ func registry() []Tool {
 			},
 		},
 		{
+			Title: "Minify", Icon: "><", Desc: "minify JSON, JS, CSS, HTML, SVG, XML",
+			Fields:  []Field{{Label: "Code", Multiline: true, Placeholder: "paste code or JSON; language is detected"}},
+			Options: []Option{{"Language", tools.MinifyLangs}, {"JS names", []string{"shorten", "keep"}}},
+			Run: func(in []string, o []int) (tools.Result, error) {
+				return tools.Minify(in[0], o[0], o[1] == 1)
+			},
+		},
+		{
 			Title: "Compression", Icon: "gz", Desc: "gzip, zlib, deflate from/to Base64 or hex",
 			Fields:  []Field{{Label: "Input", Multiline: true, Placeholder: "base64 or hex to decompress, or text to compress"}},
 			Options: []Option{{"Mode", []string{"decompress", "compress"}}, {"Format", tools.CompressFormats}, {"Output", []string{"base64", "hex"}}},

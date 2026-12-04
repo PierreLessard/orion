@@ -104,7 +104,7 @@ func TestPinnedOrder(t *testing.T) {
 			t.Fatalf("position %d: got %s want %s", i, ts[i].Title(), w)
 		}
 	}
-	if len(ts) != 25 {
+	if len(ts) != 26 {
 		t.Fatalf("lost tools: %d", len(ts))
 	}
 }

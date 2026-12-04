@@ -396,3 +396,40 @@ func TestSIN(t *testing.T) {
 		t.Fatalf("spaced format %q", s)
 	}
 }
+
+func TestMinify(t *testing.T) {
+	cases := []struct{ in, lang, want string }{
+		{"{\n  \"b\": 1.50,\n  \"a\": [1, 2]\n}", "json", `{"b":1.50,"a":[1,2]}`},
+		{"function add(first, second) {\n  // sum\n  return first + second;\n}", "js", "function add(e,t){return e+t}"},
+		{".box {\n  margin: 0px;\n  color: #ffffff;\n}", "css", ".box{margin:0;color:#fff}"},
+		{"@media (max-width: 600px) {\n  a { color: red; }\n}", "css", "@media(max-width:600px){a{color:red}}"},
+		{"<div class=\"x\">\n  <p>hi</p>\n</div>", "html", `<div class="x"><p>hi</p></div>`},
+		{"<svg xmlns=\"http://www.w3.org/2000/svg\">\n  <rect width=\"10\" height=\"10\"/>\n</svg>", "svg", ""},
+		{"<?xml version=\"1.0\"?>\n<a>\n  <b>1</b>\n</a>", "xml", ""},
+	}
+	for _, c := range cases {
+		r, err := Minify(c.in, 0, false)
+		if err != nil {
+			t.Fatalf("%s: %v", c.lang, err)
+		}
+		if !strings.HasPrefix(r.Info, c.lang+" (auto)") {
+			t.Fatalf("detected %q for %s", r.Info, c.lang)
+		}
+		if c.want != "" && r.Out != c.want {
+			t.Fatalf("%s: got %q want %q", c.lang, r.Out, c.want)
+		}
+		if strings.Contains(r.Out, "\n") {
+			t.Fatalf("%s: newline left in %q", c.lang, r.Out)
+		}
+	}
+	r, _ := Minify("function add(first, second) { return first + second }", 2, true)
+	if r.Out != "function add(first,second){return first+second}" {
+		t.Fatalf("keep names: %q", r.Out)
+	}
+	if _, err := Minify("{\n  \"a\": 1,\n}", 1, false); err == nil || !strings.Contains(err.Error(), "line 3") {
+		t.Fatalf("want line number in json error, got %v", err)
+	}
+	if _, err := Minify("function (", 2, false); err == nil {
+		t.Fatal("want js parse error")
+	}
+}
