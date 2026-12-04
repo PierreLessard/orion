@@ -176,3 +176,29 @@ func TestTabOrder(t *testing.T) {
 		t.Fatalf("shift+tab from the first input should reach the last option, at %s", at())
 	}
 }
+
+// ctrl+l clears the focused input; from the output it clears every input.
+func TestClear(t *testing.T) {
+	a := New()
+	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+	typeText(a, "text compare")
+	press(a, tea.KeyEnter)
+	f := a.active.(*Form)
+	f.Update(tea.PasteMsg{Content: strings.Repeat("big line\n", 500)})
+	press(a, tea.KeyTab)
+	f.Update(tea.PasteMsg{Content: "other"})
+	backTab(a)
+	a.Update(tea.KeyPressMsg{Code: 'l', Mod: tea.ModCtrl})
+	if f.inputs[0].value() != "" || f.inputs[1].value() != "other" {
+		t.Fatalf("ctrl+l should clear only the focused input: %q %q", f.inputs[0].value()[:min(20, len(f.inputs[0].value()))], f.inputs[1].value())
+	}
+	if s := screen(a); !strings.Contains(s, "cleared") {
+		t.Fatalf("no cleared note:\n%s", s)
+	}
+	press(a, tea.KeyTab)
+	press(a, tea.KeyTab) // output
+	a.Update(tea.KeyPressMsg{Code: 'l', Mod: tea.ModCtrl})
+	if f.inputs[1].value() != "" {
+		t.Fatalf("ctrl+l from the output should clear every input, got %q", f.inputs[1].value())
+	}
+}

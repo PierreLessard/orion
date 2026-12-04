@@ -175,6 +175,9 @@ func (f *Form) Update(msg tea.Msg) tea.Cmd {
 		case "ctrl+r":
 			f.recompute()
 			return nil
+		case "ctrl+l":
+			f.clear()
+			return nil
 		case "pgup", "pgdown":
 			var cmd tea.Cmd
 			f.out, cmd = f.out.Update(msg)
@@ -250,6 +253,26 @@ func (in input) update(msg tea.Msg) tea.Cmd {
 		*in.line, cmd = in.line.Update(msg)
 	}
 	return cmd
+}
+
+// clear empties the focused input, or every input when focus is on an option or the output.
+func (f *Form) clear() {
+	targets := f.inputs
+	if k := f.inputFocus(); k >= 0 {
+		targets = f.inputs[k : k+1]
+	}
+	for _, in := range targets {
+		if in.area != nil {
+			in.area.Reset()
+		} else {
+			in.line.SetValue("")
+		}
+	}
+	f.note = "cleared"
+	if len(targets) > 1 {
+		f.note = "cleared all inputs"
+	}
+	f.recompute()
 }
 
 func (f *Form) copyText() string {
@@ -401,11 +424,11 @@ func (f *Form) View() string {
 	if f.note != "" {
 		b.WriteString(gradient("✓ "+f.note, true))
 	} else if f.outFocused() && f.err == nil {
-		b.WriteString(keys("↑↓←→", "pick", "enter", "copy it", "^y", "copy all", "tab", "next", "esc", "back"))
+		b.WriteString(keys("↑↓←→", "pick", "enter", "copy it", "^y", "copy all", "^l", "clear all", "tab", "next", "esc", "back"))
 	} else if len(f.opts) > 0 {
-		b.WriteString(keys("tab", "next", "←→", "option", "^y", "copy", "esc", "back"))
+		b.WriteString(keys("tab", "next", "←→", "option", "^y", "copy", "^l", "clear", "esc", "back"))
 	} else {
-		b.WriteString(keys("tab", "next", "^y", "copy", "esc", "back"))
+		b.WriteString(keys("tab", "next", "^y", "copy", "^l", "clear", "esc", "back"))
 	}
 	return b.String()
 }
